@@ -1,0 +1,95 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Siapkan proyek Capacitor
+        run: |
+          mkdir -p app/www/nodejs
+          cp index.html app/www/index.html
+          cp server.js app/www/nodejs/server.js
+          cat > app/package.json <<'JSON'
+          {
+            "name": "lupa-amplop",
+            "version": "1.0.0",
+            "private": true,
+            "dependencies": {
+              "@capacitor/core": "^6.2.0",
+              "@capacitor/android": "^6.2.0",
+              "capacitor-nodejs": "https://github.com/hampoelz/capacitor-nodejs/releases/download/v1.0.0-beta.7/capacitor-nodejs.tgz"
+            },
+            "devDependencies": {
+              "@capacitor/cli": "^6.2.0"
+            }
+          }
+          JSON
+          cat > app/capacitor.config.json <<'JSON'
+          {
+            "appId": "com.borneotech.lupaamplop",
+            "appName": "Lupa Bawa Amplop",
+            "webDir": "www",
+            "server": { "androidScheme": "http", "cleartext": true },
+            "plugins": { "CapacitorNodeJS": { "nodeDir": "nodejs" } }
+          }
+          JSON
+          cat > app/www/nodejs/package.json <<'JSON'
+          {
+            "name": "nodejs-project",
+            "version": "1.0.0",
+            "main": "server.js",
+            "dependencies": { "tiktok-live-connector": "^2.0.0" }
+          }
+          JSON
+
+      - name: Pasang dependensi dan buat proyek Android
+        run: |
+          cd app
+          npm install
+          (cd www/nodejs && npm install --omit=dev)
+          npx cap add android
+          npx cap sync android
+
+      - name: Sesuaikan Android
+        run: |
+          cd app/android
+          sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 24/' variables.gradle
+          M=app/src/main/AndroidManifest.xml
+          sed -i 's/<activity/<activity android:screenOrientation="portrait"/' $M
+          grep -q usesCleartextTraffic $M || sed -i 's/<application/<application android:usesCleartextTraffic="true"/' $M
+
+      - name: Build APK
+        run: |
+          cd app/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lupa-bawa-amplop-apk
+          path: app/android/app/build/outputs/apk/debug/app-debug.apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Build ${{ github.run_number }}
+          files: app/android/app/build/outputs/apk/debug/app-debug.apk
