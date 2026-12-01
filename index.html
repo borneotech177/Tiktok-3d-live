@@ -18,6 +18,7 @@ canvas{display:block}
 #papan b{color:#f0d28a}#papan ol{margin:3px 0 0;padding-left:16px}#papan li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #feed{position:fixed;left:8px;bottom:56px;width:66%;display:flex;flex-direction:column;gap:3px;pointer-events:none}
 #feed div{align-self:flex-start;max-width:100%;padding:2px 9px;border-radius:9px;background:rgba(0,0,0,.42);color:#fff;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#feed div.galat{white-space:normal;background:rgba(150,20,20,.85)}
 #panduan{position:fixed;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);padding:6px 10px;border-radius:14px;background:rgba(122,31,43,.85);border:1.5px solid #d9b45a;color:#fbf3df;text-align:center;font-size:clamp(11px,3vw,13px);pointer-events:none}
 #gear{position:fixed;left:8px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:9;width:34px;height:34px;border:0;border-radius:50%;background:rgba(0,0,0,.35);color:#fff;font-size:18px;opacity:.4}
 #panelset{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.72)}
@@ -258,8 +259,8 @@ function pose(g,dt){
 
 // ===== tampilan info =====
 const elFeed=document.getElementById('feed'),elIsi=document.getElementById('isi'),elInfo=document.getElementById('info');
-function catat(t){const d=document.createElement('div');d.textContent=t;elFeed.appendChild(d);
-  while(elFeed.children.length>5)elFeed.firstChild.remove();setTimeout(()=>d.remove(),12000)}
+function catat(t,lama){const d=document.createElement('div');d.textContent=t;if(lama)d.className='galat';elFeed.appendChild(d);
+  while(elFeed.children.length>5)elFeed.firstChild.remove();setTimeout(()=>d.remove(),lama||12000)}
 function info(){const a=[...tamu.values()];elInfo.textContent='🪑 '+a.length+'/'+KUOTA+'   ⭐ '+a.filter(vip).length+' prioritas   ⏳ antre '+antre.length}
 function papan(){elIsi.textContent='';[...skor.values()].sort((a,b)=>b.n-a.n).slice(0,5).forEach(s=>{
   const li=document.createElement('li');li.textContent=cut(s.nama).slice(0,14)+'  '+s.n+'💎';elIsi.appendChild(li)})}
@@ -355,7 +356,7 @@ function hadiah(d){
     setTimeout(()=>{if(S.g===g)S.g=null},1200);
   });
 }
-const terima=d=>d.status?catat(d.status):(d.hadiah||d.berlian?hadiah(d):komentar(d));
+const terima=d=>d.status?catat(d.status,/gagal|error|putus/i.test(d.status)?60000:0):(d.hadiah||d.berlian?hadiah(d):komentar(d));
 
 // kadaluarsa prioritas, antrean, dan celetukan "lupa bawa amplop"
 const KATA=['Waduh, lupa bawa amplop 😅','Amplopnya ketinggalan di rumah...','Titip amplop dong, kak 🙏','Kasih gift ya, aku lupa amplop!'];

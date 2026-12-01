@@ -1,16 +1,30 @@
 // Server komentar TikTok Live.
 // Jalan di dalam aplikasi (Node mobile) atau di Termux: node server.js [username]
 const http = require('http'), fs = require('fs'), path = require('path');
-const lib = require('tiktok-live-connector');
-const Conn = lib.TikTokLiveConnection || lib.WebcastPushConnection;
-const EV = lib.WebcastEvent || {}, CE = lib.ControlEvent || {};
-const CHAT = EV.CHAT || 'chat', GIFT = EV.GIFT || 'gift', DISC = CE.DISCONNECTED || 'disconnected', ERR = CE.ERROR || 'error';
 const PORT = 3000, clients = new Set();
+process.on('uncaughtException', (e) => { console.log('ERR', e && e.message); kirim({ status: 'Error: ' + String((e && e.message) || e).slice(0, 90) }); });
+process.on('unhandledRejection', (e) => { console.log('REJ', e && e.message); kirim({ status: 'Error: ' + String((e && e.message) || e).slice(0, 90) }); });
 
-process.on('uncaughtException', (e) => console.log('ERR', e && e.message));
-process.on('unhandledRejection', (e) => console.log('REJ', e && e.message));
+// library dimuat aman: kalau gagal, aplikasi tetap hidup dan pesannya tampil di layar
+let Conn, CHAT = 'chat', GIFT = 'gift', DISC = 'disconnected', ERR = 'error', errLib = '';
+async function muatLib() {
+  let lib;
+  try { lib = require('tiktok-live-connector'); }
+  catch (e1) {
+    try { const m = await import('tiktok-live-connector'); lib = m.default && !m.TikTokLiveConnection ? m.default : m; }
+    catch (e2) { errLib = String((e2 && e2.message) || e2).slice(0, 120); return false; }
+  }
+  Conn = lib.TikTokLiveConnection || lib.WebcastPushConnection;
+  const EV = lib.WebcastEvent || {}, CE = lib.ControlEvent || {};
+  CHAT = EV.CHAT || 'chat'; GIFT = EV.GIFT || 'gift'; DISC = CE.DISCONNECTED || 'disconnected'; ERR = CE.ERROR || 'error';
+  if (!Conn) { errLib = 'class koneksi tidak ditemukan'; return false; }
+  return true;
+}
+const siap = muatLib();
 
+let statusTerakhir = 'Server Node aktif (' + process.version + ')';
 const kirim = (o) => {
+  if (o && o.status) statusTerakhir = o.status;
   let m;
   try { m = `data: ${JSON.stringify(o, (k, v) => (typeof v === 'bigint' ? v.toString() : v))}\n\n`; } catch (_) { return; }
   clients.forEach((c) => c.write(m));
@@ -24,6 +38,7 @@ http.createServer((req, res) => {
   if (u.pathname === '/events') {
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
     res.write('retry: 2000\n\n');
+    res.write('data: ' + JSON.stringify({ status: statusTerakhir }) + '\n\n');
     clients.add(res);
     req.on('close', () => clients.delete(res));
     return;
@@ -65,9 +80,12 @@ function jadwal(c, key, pesan) {
   kirim({ status: pesan + ' - coba lagi ' + Math.round(w / 1000) + ' dtk' });
   tunda = setTimeout(() => sambung(key), w);
 }
-function sambung(key) {
+async function sambung(key) {
   if (!aktif) return;
-  const user = aktif, c = new Conn(user, key ? { signApiKey: key } : {});
+  if (!(await siap)) { kirim({ status: 'Library TikTok gagal dimuat: ' + errLib }); aktif = null; return; }
+  let user = aktif, c;
+  try { c = new Conn(user, key ? { signApiKey: key } : {}); }
+  catch (e) { kirim({ status: 'Gagal membuat koneksi: ' + String((e && e.message) || e).slice(0, 80) }); aktif = null; return; }
   conn = c;
   kirim({ status: 'Menyambung ke @' + user + '...' });
   c.on(CHAT, (d) => kirim({ id: idu(d), nama: nama(d), teks: d.comment }));
