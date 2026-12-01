@@ -34,12 +34,12 @@ jobs:
             "version": "1.0.0",
             "private": true,
             "dependencies": {
-              "@capacitor/core": "^6.2.0",
-              "@capacitor/android": "^6.2.0",
+              "@capacitor/core": "^5.7.0",
+              "@capacitor/android": "^5.7.0",
               "capacitor-nodejs": "https://github.com/hampoelz/capacitor-nodejs/releases/download/v1.0.0-beta.7/capacitor-nodejs.tgz"
             },
             "devDependencies": {
-              "@capacitor/cli": "^6.2.0"
+              "@capacitor/cli": "^5.7.0"
             }
           }
           JSON
@@ -64,7 +64,7 @@ jobs:
       - name: Pasang dependensi dan buat proyek Android
         run: |
           cd app
-          npm install
+          npm install --legacy-peer-deps
           (cd www/nodejs && npm install --omit=dev)
           npx cap add android
           npx cap sync android
@@ -93,3 +93,4 @@ jobs:
           tag_name: build-${{ github.run_number }}
           name: Build ${{ github.run_number }}
           files: app/android/app/build/outputs/apk/debug/app-debug.apk
+          
